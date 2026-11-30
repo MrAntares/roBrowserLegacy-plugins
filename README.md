@@ -26,7 +26,7 @@ function initialize() {
                       ColoredSkies: 'ColoredSkies/ColoredSkies',
                       DefaultSettings: 'DefaultSettings/DefaultSettings', // Only example, customize source at your will
                       IntroMessage: { path:'IntroMessage/IntroMessage', pars: { newsUrl: 'https://example.com' } },
-                      KeyToMove: 'KeyToMove/KeyToMove',
+                      KeyToMove: 'KeyToMove/KeyToMove', // or { path:'KeyToMove/KeyToMove', pars: { keys: 'wasd' } } ('arrows' | 'wasd' | 'both')
                       UISelectionPlugin: 'UISelectionPlugin/UISelectionPlugin', // Only example, customize source at your will
                    },
                    
