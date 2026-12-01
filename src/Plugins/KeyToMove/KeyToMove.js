@@ -1,7 +1,13 @@
 /**
  * KeyToMove Plugin
  *
- * Enables the player to control the character movement with the arrow keys.
+ * Enables the player to control the character movement with the arrow keys
+ * (default), with W/A/S/D, or with both.
+ *
+ * Usage in ROConfig:
+ *   KeyToMove: 'KeyToMove/KeyToMove'                                     // arrows
+ *   KeyToMove: { path: 'KeyToMove/KeyToMove', pars: { keys: 'wasd' } }   // W/A/S/D
+ *   KeyToMove: { path: 'KeyToMove/KeyToMove', pars: { keys: 'both' } }   // arrows and W/A/S/D
  *
  * This file is a plugin for ROBrowser, (http://www.robrowser.com/).
  *
@@ -10,7 +16,6 @@
  */
 
 // Dependencies
-import jQuery    from 'Utils/jquery.js';
 import glMatrix  from 'Vendors/gl-matrix.js';
 import Session   from 'Engine/SessionStorage.js';
 import Network   from 'Network/NetworkManager.js';
@@ -26,12 +31,22 @@ let direction = vec2.create();
 let rotate    = mat2.create();
 
 //Configure keys here
-const MOVE = {
-	RIGHT: 	KEYS.RIGHT,
-	LEFT: 	KEYS.LEFT,
-	UP: 	KEYS.UP,
-	DOWN: 	KEYS.DOWN
+const ARROW_KEYS = {
+	[KEYS.RIGHT]: 'RIGHT',
+	[KEYS.LEFT]:  'LEFT',
+	[KEYS.UP]:    'UP',
+	[KEYS.DOWN]:  'DOWN'
 };
+
+const WASD_KEYS = {
+	[KEYS.D]: 'RIGHT',
+	[KEYS.A]: 'LEFT',
+	[KEYS.W]: 'UP',
+	[KEYS.S]: 'DOWN'
+};
+
+//Key code -> direction, set in Init() from the "keys" parameter
+let MOVE = { ...ARROW_KEYS };
 
 //Multiple keys held
 let KeyEvent = {};
@@ -41,16 +56,30 @@ let targetPos = [0, 0];
 let keysDownTimeout = null;
 
 //---- Now the job ----
+// The UI lives in shadow roots: document.activeElement is the window's host, look inside it
+function isTyping() {
+	let el = document.activeElement;
+	while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+		el = el.shadowRoot.activeElement;
+	}
+	return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+}
+
 function processKeyDownEvent( event ) {
-	if (event.which === MOVE.RIGHT || event.which === MOVE.LEFT || event.which === MOVE.UP || event.which === MOVE.DOWN) {
+	if (MOVE[event.which]) {
 		
 		// Skip if typing
-		if (document.activeElement.tagName === 'INPUT') {
+		if (isTyping()) {
+			return true;
+		}
+		
+		// Letters with a modifier are shortcuts (Ctrl+A, Alt+S...), not steps
+		if (WASD_KEYS[event.which] && (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)) {
 			return true;
 		}
 		
 		// Skip if dialog is active //TODO: Expand with more to skip when active
-		if (jQuery('#NpcMenu, #NpcBox').length) {
+		if (document.getElementById('NpcMenu') || document.getElementById('NpcBox')) {
 			return true;
 		}
 		
@@ -59,7 +88,7 @@ function processKeyDownEvent( event ) {
 			if(!(Array.from(gamepads).some(
 				gp => gp?.buttons?.slice(12, 16).some(b => b.pressed)))){
 					event.stopImmediatePropagation();
-					KeyEvent[event.which] = { pressed: true, continuous: event.originalEvent && event.originalEvent.repeat };
+					KeyEvent[MOVE[event.which]] = { pressed: true, continuous: event.repeat };
 					processKeysDown();
 					return false;
 			}
@@ -74,8 +103,8 @@ function processKeyDownEvent( event ) {
 }
 
 function processKeyUpEvent( event ) {
-	if (event.which === MOVE.RIGHT || event.which === MOVE.LEFT || event.which === MOVE.UP || event.which === MOVE.DOWN) {
-		delete KeyEvent[event.which];
+	if (MOVE[event.which]) {
+		delete KeyEvent[MOVE[event.which]];
 	}
 }
 
@@ -88,11 +117,11 @@ function processKeysDown(){
 		direction[1] = 0;
 		
 		// Get direction from keyboard
-		if( KeyEvent[MOVE.RIGHT] && KeyEvent[MOVE.RIGHT].pressed ) direction[0] += ( KeyEvent[MOVE.RIGHT].continuous ? 3 : 1 );
-		if( KeyEvent[MOVE.LEFT] && KeyEvent[MOVE.LEFT].pressed ) direction[0] -= ( KeyEvent[MOVE.LEFT].continuous ? 3 : 1 );
+		if( KeyEvent.RIGHT && KeyEvent.RIGHT.pressed ) direction[0] += ( KeyEvent.RIGHT.continuous ? 3 : 1 );
+		if( KeyEvent.LEFT && KeyEvent.LEFT.pressed ) direction[0] -= ( KeyEvent.LEFT.continuous ? 3 : 1 );
 
-		if( KeyEvent[MOVE.UP] && KeyEvent[MOVE.UP].pressed ) direction[1] += ( KeyEvent[MOVE.UP].continuous ? 3 : 1 );
-		if( KeyEvent[MOVE.DOWN] && KeyEvent[MOVE.DOWN].pressed ) direction[1] -= ( KeyEvent[MOVE.DOWN].continuous ? 3 : 1 );
+		if( KeyEvent.UP && KeyEvent.UP.pressed ) direction[1] += ( KeyEvent.UP.continuous ? 3 : 1 );
+		if( KeyEvent.DOWN && KeyEvent.DOWN.pressed ) direction[1] -= ( KeyEvent.DOWN.continuous ? 3 : 1 );
 
 		// Initialize matrix, based on Camera direction
 		mat2.identity(rotate);
@@ -120,13 +149,23 @@ function processKeysDown(){
 	}
 }
 
-export default function Init(){
-	jQuery(window).on('keydown.map', function( event ){
-			processKeyDownEvent(event);
-	});
+export default function Init(pars){
+	const keys = String((pars && pars.keys) || 'arrows').toLowerCase();
 	
-	jQuery(window).on('keyup.map', function( event ){
-			processKeyUpEvent(event);
+	if (keys === 'wasd') {
+		MOVE = { ...WASD_KEYS };
+	} else if (keys === 'both') {
+		MOVE = { ...ARROW_KEYS, ...WASD_KEYS };
+	} else {
+		MOVE = { ...ARROW_KEYS };
+	}
+	
+	window.addEventListener('keydown', processKeyDownEvent);
+	window.addEventListener('keyup', processKeyUpEvent);
+	
+	// The keyup goes to another window when focus is lost: let every key go
+	window.addEventListener('blur', function(){
+			KeyEvent = {};
 	});
 	
 	//Return true to signal successful initialization
