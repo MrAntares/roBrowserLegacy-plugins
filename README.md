@@ -27,6 +27,7 @@ function initialize() {
                       DefaultSettings: 'DefaultSettings/DefaultSettings', // Only example, customize source at your will
                       IntroMessage: { path:'IntroMessage/IntroMessage', pars: { newsUrl: 'https://example.com' } },
                       KeyToMove: 'KeyToMove/KeyToMove', // or { path:'KeyToMove/KeyToMove', pars: { keys: 'wasd' } } ('arrows' | 'wasd' | 'both')
+                      WheelTarget: 'WheelTarget/WheelTarget', // wheel over the map cycles the attack target, or { path:'WheelTarget/WheelTarget', pars: { range: 15 } }
                       UISelectionPlugin: 'UISelectionPlugin/UISelectionPlugin', // Only example, customize source at your will
                    },
                    
